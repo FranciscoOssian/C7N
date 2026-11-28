@@ -1,10 +1,12 @@
 using System.Collections.Concurrent;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
+using C7N.Api.Contracts;
+using C7N.Api.Repositories;
 using C7N.Engine.Registry;
-using C7N.Engine.Workflows;
 using C7N.Engine.Execution;
 using C7N.Engine.Registry.Definitions;
+using C7N.Api.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
@@ -21,6 +23,7 @@ builder.Services.AddCors(options =>
             .AllowAnyHeader();
     });
 });
+builder.Services.AddSingleton<IWorkflowRepository, InMemoryWorkflowRepository>();
 
 var app = builder.Build();
 app.UseCors();
@@ -29,43 +32,9 @@ if (app.Environment.IsDevelopment())
 else
     app.UseHttpsRedirection();
 
-var workflows = new ConcurrentDictionary<string, Workflow>();
 var executions = new ConcurrentDictionary<string, WorkflowExecution>();
 
-app.MapPost("/workflows", (Workflow workflow) =>
-{
-    if(!workflows.TryAdd(workflow.Id, workflow))
-        return Results.Conflict($"Workflow {workflow.Id} already exists");
-    return Results.Created($"/workflows/{workflow.Id}", workflow);
-})
-.Produces<Workflow>(201).Produces(409)
-.WithSummary("Create a new workflow")
-.WithDescription("""
-                 Workflow engine rules:
-                 - Every workflow must include a `ManualTriggerNode` as its entry point.
-                 - `Connection.sourceOutputId` must match one of the source node's `outputs` (`"main"`, `"true"`, `"false"`). `targetInputId` is `"main"`.
-                 - Node parameters (URLs, headers, queryParameters, body, SetNode values, IfNode leftValue/rightValue) support template placeholders using `<< path.to.field >>` (e.g. `<< body.userId >>`) resolved against merged incoming node outputs.
-                 """);
-
-app.MapGet("/workflows", () =>
-        Results.Ok(workflows.Values.Select(w => new WorkflowSummary(w.Id, w.Name)))
-        )
-        .Produces<IEnumerable<WorkflowSummary>>(200);
-
-app.MapDelete("/workflows/{id}", (string id) =>
-{
-    if(workflows.TryRemove(id, out _)) return Results.NoContent();
-    return Results.NotFound();
-})
-.Produces(204).Produces(404);
-
-app.MapGet("/workflows/{id}", (string id) =>
-{
-    if(!workflows.TryGetValue(id, out var workflow)) return  Results.NotFound();
-    Console.WriteLine(workflow);
-    return Results.Ok(workflow);
-})
-.Produces<Workflow>(200).Produces(404);
+app.MapWorkflowEndpoints();
 
 app.MapGet("/executions/{id}", (string id) =>
 {
@@ -84,9 +53,10 @@ app.MapDelete("/executions/{id}", (string id) =>
 })
 .Produces(204).Produces(404);
 
-app.MapPost("/workflows/{id}/execute", (string id) =>
+app.MapPost("/workflows/{id}/execute", async (string id, IWorkflowRepository workflowRepository, CancellationToken ct) =>
 {
-    if(!workflows.TryGetValue(id, out var workflow)) return Results.NotFound();
+    if(await workflowRepository.GetByIdAsync(id, ct) is not {} workflow) 
+        return Results.NotFound();
     WorkflowExecution executor = new(workflow);
     executions[executor.Id] = executor;
     _ = Task.Run(() => executor.Execute());
@@ -99,16 +69,7 @@ app.MapPost("/workflows/{id}/execute", (string id) =>
                      Use the returned `executionId` to subscribe to `GET /executions/{id}/events` (SSE) and/or fetch `GET /executions/{id}` for the full snapshot.
                      """);
 
-app.MapPut("/workflows/{id}", (string id, Workflow workflow) =>
-{
-    if(workflow.Id != id) return Results.BadRequest();
-    if(!workflows.ContainsKey(id)) return   Results.NotFound();
-    workflows[id] = workflow;
-    return Results.Ok(workflow);
-})
-.Produces<Workflow>(200).Produces(400).Produces(404)
-.WithSummary("Update an existing workflow")
-.WithDescription("Body workflow must match the {id} path parameter (returns 400 otherwise).");
+
 
 app.MapGet("/nodes", () =>
     {
@@ -157,6 +118,3 @@ app.MapGet("/executions/{id}/events", (string id, CancellationToken ct) =>
                  """);
 
 app.Run();
-
-record ExecuteWorkflowResponse(string ExecutionId);
-record WorkflowSummary(string Id, string Name);

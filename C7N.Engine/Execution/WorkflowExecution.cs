@@ -9,7 +9,11 @@ namespace C7N.Engine.Execution;
 public class WorkflowExecution
 {
     public string Id { get; }
-    public NodeExecutionStatus Status { get; private set; }
+    public string WorkflowId { get; }
+    public DateTimeOffset? StartedAt { get; private set; }
+    public DateTimeOffset? CompletedAt { get; private set; }
+    public string? Error { get; private set; }
+    public WorkflowExecutionStatus Status { get; private set; }
     public ConcurrentDictionary<string, Dictionary<string, object?>?> Results { get; }
     private readonly ILookup<string, Connection> _childrenOf;
     private readonly ILookup<string, string> _parentsOf;
@@ -20,7 +24,8 @@ public class WorkflowExecution
     public WorkflowExecution(Workflow workflow)
     {
         Id = Guid.NewGuid().ToString();
-        Status = NodeExecutionStatus.Pending;
+        WorkflowId = workflow.Id;
+        Status = WorkflowExecutionStatus.Pending;
         _childrenOf = workflow.Connections.ToLookup(c => c.SourceNodeId);
         _parentsOf = workflow.Connections.ToLookup(c => c.TargetNodeId, c => c.SourceNodeId);
         _nodesExecutionById = workflow.Nodes.Select(n => new NodeExecution(n)).ToDictionary(n => n.Node.Id);
@@ -40,7 +45,7 @@ public class WorkflowExecution
             )
         );
 
-        return new WorkflowExecutionSnapshot(Id, Status, nodes);
+        return new WorkflowExecutionSnapshot(Id, WorkflowId, Status, nodes, StartedAt, CompletedAt, Error);
     }
     
     public (Guid SubscriptionId, ChannelReader<ExecutionEvent> Reader) Subscribe()
@@ -49,7 +54,7 @@ public class WorkflowExecution
         var id = Guid.NewGuid();
         _subscribers[id] = channel.Writer;
 
-        if (Status is NodeExecutionStatus.Completed or NodeExecutionStatus.Failed)
+        if (Status is WorkflowExecutionStatus.Completed or WorkflowExecutionStatus.Failed)
         {
             _subscribers.TryRemove(id, out _);
             channel.Writer.TryComplete();
@@ -89,19 +94,23 @@ public class WorkflowExecution
 
     public async Task<string?> Execute()
     {
+        StartedAt = DateTimeOffset.UtcNow;
         try
         {
-            Status = NodeExecutionStatus.Running;
+            Status = WorkflowExecutionStatus.Running;
             Publish(new ExecutionEvent(ExecutionEventType.WorkflowRunning, new WorkflowEventPayload(Status)));
 
             await ExecuteInternal();
-
-            Status = NodeExecutionStatus.Completed;
+            
+            CompletedAt = DateTimeOffset.UtcNow;
+            Status = WorkflowExecutionStatus.Completed;
             Publish(new ExecutionEvent(ExecutionEventType.WorkflowCompleted, new WorkflowEventPayload(Status)));
         }
         catch (Exception e)
         {
-            Status = NodeExecutionStatus.Failed;
+            CompletedAt = DateTimeOffset.UtcNow;
+            Error = e.Message;
+            Status = WorkflowExecutionStatus.Failed;
             Publish(new ExecutionEvent(ExecutionEventType.WorkflowFailed, new WorkflowEventPayload(Status, e.Message)));
             Console.WriteLine(e);
             return null;

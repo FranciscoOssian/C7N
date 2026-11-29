@@ -8,6 +8,10 @@ public record NodeExecutionSnapshot(
 
 public record WorkflowExecutionSnapshot(
     string Id,
-    NodeExecutionStatus Status,
-    Dictionary<string, NodeExecutionSnapshot> Nodes
+    string WorkflowId,
+    WorkflowExecutionStatus Status,
+    Dictionary<string, NodeExecutionSnapshot> Nodes,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? CompletedAt,
+    string? Error
 );

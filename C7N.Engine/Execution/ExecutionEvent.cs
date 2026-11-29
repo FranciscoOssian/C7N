@@ -13,7 +13,7 @@ public record NodeEventPayload(
 ) : ExecutionEventPayload;
 
 public record WorkflowEventPayload(
-    NodeExecutionStatus Status,
+    WorkflowExecutionStatus Status,
     string? Error = null
 ) : ExecutionEventPayload;
 

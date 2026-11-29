@@ -6,7 +6,7 @@ namespace C7N.Engine.Registry;
 
 public class NodeRegistry
 {
-    public List<NodeDefinition> GetAvailableNodes()
+    public IReadOnlyList<NodeDefinition> GetAvailableNodes()
     {
         var nodeTypes = new List<Type>
         {

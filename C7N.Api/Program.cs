@@ -24,6 +24,7 @@ builder.Services.AddCors(options =>
     });
 });
 builder.Services.AddSingleton<IWorkflowRepository, InMemoryWorkflowRepository>();
+builder.Services.AddSingleton<NodeRegistry, NodeRegistry>();
 
 var app = builder.Build();
 app.UseCors();
@@ -33,22 +34,24 @@ else
     app.UseHttpsRedirection();
 
 var executions = new ConcurrentDictionary<string, WorkflowExecution>();
+var executionsSnapshot = new ConcurrentDictionary<string, WorkflowExecutionSnapshot>();
 
 app.MapWorkflowEndpoints();
 
 app.MapGet("/executions/{id}", (string id) =>
 {
-    if(!executions.TryGetValue(id, out var execution)) return Results.NotFound();
-    return Results.Ok(execution.GetWorkflowSnapshot());
+    if(executions.TryGetValue(id, out var execution)) return Results.Ok(execution.GetWorkflowSnapshot());
+    if (executionsSnapshot.TryGetValue(id, out var snapshot)) return Results.Ok(snapshot);
+    return Results.NotFound();
 })
 .Produces<WorkflowExecutionSnapshot>(200).Produces(404);
 
-app.MapGet("/executions", () => Results.Ok(executions.Keys))
+app.MapGet("/executions", () => Results.Ok(executionsSnapshot.Keys))
     .Produces<IEnumerable<string>>(200);
 
 app.MapDelete("/executions/{id}", (string id) =>
 {
-    if(executions.TryRemove(id, out _)) return Results.NoContent();
+    if(executionsSnapshot.TryRemove(id, out _)) return Results.NoContent();
     return Results.NotFound();
 })
 .Produces(204).Produces(404);
@@ -58,8 +61,20 @@ app.MapPost("/workflows/{id}/execute", async (string id, IWorkflowRepository wor
     if(await workflowRepository.GetByIdAsync(id, ct) is not {} workflow) 
         return Results.NotFound();
     WorkflowExecution executor = new(workflow);
-    executions[executor.Id] = executor;
-    _ = Task.Run(() => executor.Execute());
+    executions.TryAdd(executor.Id, executor);
+    executionsSnapshot.TryAdd(executor.Id, executor.GetWorkflowSnapshot());
+    _ = Task.Run(async () => {
+        try
+        {
+            await executor.Execute();
+        }
+        finally
+        {
+            executionsSnapshot[executor.Id] = executor.GetWorkflowSnapshot();
+            executions.TryRemove(executor.Id, out _);
+        }
+    });
+    
     return Results.Accepted($"/executions/{executor.Id}", new ExecuteWorkflowResponse(executor.Id));
 })
     .Produces<ExecuteWorkflowResponse>(202).Produces(404)
@@ -69,13 +84,7 @@ app.MapPost("/workflows/{id}/execute", async (string id, IWorkflowRepository wor
                      Use the returned `executionId` to subscribe to `GET /executions/{id}/events` (SSE) and/or fetch `GET /executions/{id}` for the full snapshot.
                      """);
 
-
-
-app.MapGet("/nodes", () =>
-    {
-        NodeRegistry registry = new();
-        return Results.Ok(registry.GetAvailableNodes());
-    })
+app.MapGet("/nodes", (NodeRegistry registry) => Results.Ok(registry.GetAvailableNodes()))
     .Produces<List<NodeDefinition>>(200)
     .WithDescription("""
                      Returns metadata for building the visual node palette, inspector forms, and output handles:
@@ -85,7 +94,22 @@ app.MapGet("/nodes", () =>
 
 app.MapGet("/executions/{id}/events", (string id, CancellationToken ct) =>
 {
-    if (!executions.TryGetValue(id, out var execution)) return Results.NotFound();
+    if (!executions.TryGetValue(id, out var execution))
+        if (executionsSnapshot.TryGetValue(id, out var snapshot))
+        {
+            async IAsyncEnumerable<SseItem<object?>> Finish(
+                [EnumeratorCancellation] CancellationToken cancellationToken)
+            {
+                await Task.CompletedTask;
+                yield return new SseItem<object?>(new WorkflowEventPayload(snapshot.Status, snapshot.Error), eventType: snapshot.Status == WorkflowExecutionStatus.Completed ? nameof(ExecutionEventType.WorkflowCompleted) : nameof(ExecutionEventType.WorkflowFailed));
+            }
+            return Results.ServerSentEvents(Finish(ct));
+        }
+        else
+        {
+            return Results.NotFound();
+        }
+    
 
     async IAsyncEnumerable<SseItem<object?>> StreamEvents(
         [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -100,7 +124,7 @@ app.MapGet("/executions/{id}/events", (string id, CancellationToken ct) =>
         }
         finally
         {
-            execution.Unsubscribe(subscriptionId);
+            execution?.Unsubscribe(subscriptionId);
         }
     }
 

@@ -1,5 +1,6 @@
 using C7N.Api.Contracts;
 using C7N.Api.Repositories;
+using C7N.Engine.Execution;
 using C7N.Engine.Workflows;
 
 namespace C7N.Api.Endpoints;
@@ -9,6 +10,14 @@ public static class WorkflowEndpoints
     public static RouteGroupBuilder MapWorkflowEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/workflows").WithTags("Workflows");
+        
+        group.MapPost("/{id}/execute", PostWorkflowExecution)
+            .Produces<ExecuteWorkflowResponse>(202).Produces(404)
+            .WithSummary("Start an asynchronous workflow execution")
+            .WithDescription("""
+                             Starts execution in the background and immediately returns `202 Accepted` with `{ "executionId": "string" }`.
+                             Use the returned `executionId` to subscribe to `GET /executions/{id}/events` (SSE) and/or fetch `GET /executions/{id}` for the full snapshot.
+                             """);
         
         group.MapPost("/", PostWorflow)
             .Produces<Workflow>(201).Produces(409)
@@ -35,6 +44,30 @@ public static class WorkflowEndpoints
             .Produces<Workflow>(200).Produces(404);
         
         return group;
+    }
+
+    private static async Task<IResult> PostWorkflowExecution(string id, IWorkflowRepository workflowRepository,
+        IWorkflowExecutionSnapshotRepository workflowExecutionSnapshotRepository,
+        InMemoryWorkflowExecutionRepository workflowExecutionRepository, CancellationToken ct)
+    {
+        if(await workflowRepository.GetByIdAsync(id, ct) is not {} workflow) 
+            return Results.NotFound();
+        WorkflowExecution executor = new(workflow);
+        if(!await workflowExecutionSnapshotRepository.CreateAsync(executor.GetWorkflowSnapshot(), ct)) return Results.InternalServerError("Fail to create snapshot");
+        workflowExecutionRepository.Create(executor);
+        _ = Task.Run(async () => {
+            try
+            {
+                await executor.Execute();
+                await workflowExecutionSnapshotRepository.UpdateAsync(executor.GetWorkflowSnapshot(), CancellationToken.None);
+            }
+            finally
+            {
+                workflowExecutionRepository.DeleteById(executor.Id);
+            }
+        });
+    
+        return Results.Accepted($"/executions/{executor.Id}", new ExecuteWorkflowResponse(executor.Id));
     }
 
     private static async Task<IResult> PostWorflow(Workflow workflow, IWorkflowRepository workflowRepository,

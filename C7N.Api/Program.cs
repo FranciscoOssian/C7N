@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using C7N.Api.Contracts;
@@ -24,6 +23,8 @@ builder.Services.AddCors(options =>
     });
 });
 builder.Services.AddSingleton<IWorkflowRepository, InMemoryWorkflowRepository>();
+builder.Services.AddSingleton<IWorkflowExecutionSnapshotRepository, InMemoryWorkflowExecutionSnapshotRepository>();
+builder.Services.AddSingleton<InMemoryWorkflowExecutionRepository>();
 builder.Services.AddSingleton<NodeRegistry, NodeRegistry>();
 
 var app = builder.Build();
@@ -33,45 +34,48 @@ if (app.Environment.IsDevelopment())
 else
     app.UseHttpsRedirection();
 
-var executions = new ConcurrentDictionary<string, WorkflowExecution>();
-var executionsSnapshot = new ConcurrentDictionary<string, WorkflowExecutionSnapshot>();
-
 app.MapWorkflowEndpoints();
 
-app.MapGet("/executions/{id}", (string id) =>
-{
-    if(executions.TryGetValue(id, out var execution)) return Results.Ok(execution.GetWorkflowSnapshot());
-    if (executionsSnapshot.TryGetValue(id, out var snapshot)) return Results.Ok(snapshot);
-    return Results.NotFound();
-})
-.Produces<WorkflowExecutionSnapshot>(200).Produces(404);
+app.MapGet("/executions/{id}", async (string id, IWorkflowExecutionSnapshotRepository workflowExecutionSnapshotRepository, InMemoryWorkflowExecutionRepository workflowExecutionRepository,  CancellationToken ct) => 
+    {
+        if (workflowExecutionRepository.GetById(id) is { } execution)
+            return Results.Ok(execution.GetWorkflowSnapshot()); 
+        if (await workflowExecutionSnapshotRepository.GetByIdAsync(id, ct) is not { } snapshot)
+            return Results.NotFound(); 
+        return Results.Ok(snapshot); 
+    })
+    .Produces<WorkflowExecutionSnapshot>(200).Produces(404);
 
-app.MapGet("/executions", () => Results.Ok(executionsSnapshot.Keys))
-    .Produces<IEnumerable<string>>(200);
+app.MapGet("/executions", async ( IWorkflowExecutionSnapshotRepository workflowExecutionSnapshotRepository, CancellationToken ct) =>
+    {
+        var snapshots = await workflowExecutionSnapshotRepository.GetAllAsync(ct);
+        return Results.Ok(snapshots.Select(snapshot => snapshot.Id));
+    })
+.Produces<IReadOnlyCollection<string>>(200);
 
-app.MapDelete("/executions/{id}", (string id) =>
-{
-    if(executionsSnapshot.TryRemove(id, out _)) return Results.NoContent();
-    return Results.NotFound();
-})
+app.MapDelete("/executions/{id}", async (string id, IWorkflowExecutionSnapshotRepository workflowExecutionSnapshotRepository, CancellationToken ct) =>
+    {
+        if (!await workflowExecutionSnapshotRepository.DeleteByIdAsync(id, ct)) return Results.NotFound();
+        return Results.NoContent();
+    })
 .Produces(204).Produces(404);
 
-app.MapPost("/workflows/{id}/execute", async (string id, IWorkflowRepository workflowRepository, CancellationToken ct) =>
+app.MapPost("/workflows/{id}/execute", async (string id, IWorkflowRepository workflowRepository, IWorkflowExecutionSnapshotRepository workflowExecutionSnapshotRepository, InMemoryWorkflowExecutionRepository workflowExecutionRepository, CancellationToken ct) =>
 {
     if(await workflowRepository.GetByIdAsync(id, ct) is not {} workflow) 
         return Results.NotFound();
     WorkflowExecution executor = new(workflow);
-    executions.TryAdd(executor.Id, executor);
-    executionsSnapshot.TryAdd(executor.Id, executor.GetWorkflowSnapshot());
+    if(!await workflowExecutionSnapshotRepository.CreateAsync(executor.GetWorkflowSnapshot(), ct)) return Results.InternalServerError("Fail to create snapshot");
+    workflowExecutionRepository.Create(executor);
     _ = Task.Run(async () => {
         try
         {
             await executor.Execute();
+            await workflowExecutionSnapshotRepository.UpdateAsync(executor.GetWorkflowSnapshot(), CancellationToken.None);
         }
         finally
         {
-            executionsSnapshot[executor.Id] = executor.GetWorkflowSnapshot();
-            executions.TryRemove(executor.Id, out _);
+            workflowExecutionRepository.DeleteById(executor.Id);
         }
     });
     
@@ -92,24 +96,24 @@ app.MapGet("/nodes", (NodeRegistry registry) => Results.Ok(registry.GetAvailable
                      - When `parameters[].type` is `"Options"`, populate the select dropdown from `parameters[].options`.
                      """);
 
-app.MapGet("/executions/{id}/events", (string id, CancellationToken ct) =>
+app.MapGet("/executions/{id}/events", async (string id, IWorkflowExecutionSnapshotRepository workflowExecutionSnapshotRepository, InMemoryWorkflowExecutionRepository workflowExecutionRepository, CancellationToken ct) =>
 {
-    if (!executions.TryGetValue(id, out var execution))
-        if (executionsSnapshot.TryGetValue(id, out var snapshot))
+    if(workflowExecutionRepository.GetById(id) is not {} execution)
+    {
+        var response = await workflowExecutionSnapshotRepository.GetByIdAsync(id, ct);
+        if (response is not {} snapshot) return Results.NotFound();
+        async IAsyncEnumerable<SseItem<object?>> Finish(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            async IAsyncEnumerable<SseItem<object?>> Finish(
-                [EnumeratorCancellation] CancellationToken cancellationToken)
-            {
-                await Task.CompletedTask;
-                yield return new SseItem<object?>(new WorkflowEventPayload(snapshot.Status, snapshot.Error), eventType: snapshot.Status == WorkflowExecutionStatus.Completed ? nameof(ExecutionEventType.WorkflowCompleted) : nameof(ExecutionEventType.WorkflowFailed));
-            }
-            return Results.ServerSentEvents(Finish(ct));
+            await Task.CompletedTask;
+            yield return new SseItem<object?>(new WorkflowEventPayload(snapshot.Status, snapshot.Error),
+                eventType: snapshot.Status == WorkflowExecutionStatus.Completed
+                    ? nameof(ExecutionEventType.WorkflowCompleted)
+                    : nameof(ExecutionEventType.WorkflowFailed));
         }
-        else
-        {
-            return Results.NotFound();
-        }
-    
+        return Results.ServerSentEvents(Finish(ct));
+    }
+
 
     async IAsyncEnumerable<SseItem<object?>> StreamEvents(
         [EnumeratorCancellation] CancellationToken cancellationToken)

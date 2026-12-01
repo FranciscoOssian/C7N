@@ -1,0 +1,236 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" fill="none" role="img" aria-labelledby="c7n-title c7n-desc" xmlns:c2pa="http://c2pa.org/manifest">
+  <title id="c7n-title">C7N — Workflow Execution Engine</title>
+  <desc id="c7n-desc">Token-driven workflow engine inspired by n8n and Petri nets. A canvas shows a Manual Trigger fanning out to HTTP Request and Set, converging on an If node waiting for all tokens.</desc>
+
+  <defs>
+    <!-- Background -->
+    <linearGradient id="c7n-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#131316"/>
+      <stop offset="0.55" stop-color="#0c0c0e"/>
+      <stop offset="1" stop-color="#09090b"/>
+    </linearGradient>
+    <clipPath id="c7n-clip"><rect width="1280" height="420" rx="22"/></clipPath>
+    <pattern id="c7n-bg-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="1.2" fill="#ffffff" fill-opacity="0.13"/>
+    </pattern>
+    <linearGradient id="c7n-left-fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0c0c0e" stop-opacity="0.96"/>
+      <stop offset="0.6" stop-color="#0c0c0e" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#0c0c0e" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="c7n-glow-blue" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#0a84ff" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#0a84ff" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Icon tiles -->
+    <linearGradient id="c7n-tile-trigger" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb340"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient>
+    <linearGradient id="c7n-tile-http" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d7aff"/><stop offset="1" stop-color="#5e5ce6"/></linearGradient>
+    <linearGradient id="c7n-tile-set" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ac8fa"/><stop offset="1" stop-color="#30b0c7"/></linearGradient>
+    <linearGradient id="c7n-tile-if" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d480ff"/><stop offset="1" stop-color="#bf5af2"/></linearGradient>
+    <linearGradient id="c7n-logo-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.08"/>
+    </linearGradient>
+
+    <!-- Shadows -->
+    <filter id="c7n-shadow-card" x="-20%" y="-30%" width="140%" height="180%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#000000" flood-opacity="0.5"/>
+    </filter>
+    <filter id="c7n-shadow-logo" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+    <filter id="c7n-token-halo" x="-200%" y="-200%" width="500%" height="500%">
+      <feGaussianBlur stdDeviation="2.2"/>
+    </filter>
+    <filter id="c7n-run-halo" x="-10%" y="-20%" width="120%" height="140%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+
+    <!-- Edge paths (reused by tokens) -->
+    <path id="c7n-edge-2-4" d="M985,112 C1010,112 1010,204 1035,204"/>
+    <path id="c7n-edge-3-4" d="M985,302 C1010,302 1010,204 1035,204"/>
+  </defs>
+
+  <g clip-path="url(#c7n-clip)">
+    <!-- Base surface -->
+    <rect width="1280" height="420" fill="url(#c7n-bg)"/>
+    <rect width="1280" height="420" fill="url(#c7n-bg-dots)"/>
+    <ellipse cx="1128" cy="204" rx="190" ry="130" fill="url(#c7n-glow-blue)"/>
+    <rect width="560" height="420" fill="url(#c7n-left-fade)"/>
+
+    <!-- ============ LEFT ZONE ============ -->
+    <!-- Logo squircle -->
+    <g filter="url(#c7n-shadow-logo)">
+      <rect x="64" y="68" width="68" height="68" rx="18" fill="#1c1c1e"/>
+    </g>
+    <rect x="64.5" y="68.5" width="67" height="67" rx="17.5" fill="none" stroke="#ffffff" stroke-opacity="0.12"/>
+    <rect x="65.5" y="69.5" width="65" height="65" rx="16.5" fill="none" stroke="url(#c7n-logo-sheen)" stroke-width="1"/>
+    <g transform="translate(76 80) scale(1.8333)">
+      <circle cx="9" cy="12" r="4.4" fill="#0a84ff" fill-opacity="0.22"/>
+      <path d="M3 5h7a7 7 0 0 1 0 14H3z" stroke="#f5f5f7" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M17 12h4" stroke="#f5f5f7" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="9" cy="12" r="2.2" fill="#0a84ff"/>
+    </g>
+
+    <!-- Wordmark -->
+    <text x="148" y="118" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif" font-size="46" font-weight="700" letter-spacing="-1.6" fill="#f5f5f7">C7N</text>
+    <text x="64" y="178" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif" font-size="18" font-weight="600" letter-spacing="-0.27" fill="#f5f5f7">Workflow Execution Engine</text>
+    <text font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif" font-size="14" fill="#98989f">
+      <tspan x="64" y="210">Token-driven orchestration inspired by n8n &amp; Petri Nets.</tspan>
+      <tspan x="64" y="232">Concurrent DAG execution with live SSE streaming.</tspan>
+    </text>
+
+    <!-- Live indicator -->
+    <circle cx="69" cy="268" r="3" fill="#30d158" fill-opacity="0.5">
+      <animate attributeName="r" values="3;7;3" dur="2.4s" repeatCount="indefinite"/>
+      <animate attributeName="fill-opacity" values="0.5;0;0.5" dur="2.4s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="69" cy="268" r="3" fill="#30d158"/>
+    <text x="82" y="272" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, monospace" font-size="11" fill="#98989f">text/event-stream · Live</text>
+
+    <!-- Stack pills -->
+    <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif" font-size="11.5" font-weight="500" fill="#d1d1d6" text-anchor="middle">
+      <rect x="64.5" y="324.5" width="100" height="28" rx="14" fill="#1c1c1e" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="114.5" y="342">C# · .NET 10</text>
+      <rect x="172.5" y="324.5" width="100" height="28" rx="14" fill="#1c1c1e" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="222.5" y="342">Minimal APIs</text>
+      <rect x="280.5" y="324.5" width="94" height="28" rx="14" fill="#1c1c1e" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="327.5" y="342">OpenAPI 3.1</text>
+      <rect x="382.5" y="324.5" width="104" height="28" rx="14" fill="#1c1c1e" stroke="#ffffff" stroke-opacity="0.10"/>
+      <text x="434.5" y="342">SSE Channels</text>
+    </g>
+
+    <!-- ============ RIGHT ZONE: CANVAS ============ -->
+    <!-- Edges (below nodes) -->
+    <g stroke-width="1.75" stroke-linecap="round" fill="none">
+      <path d="M720,204 C745,204 745,112 770,112" stroke="#5a5a60"/>
+      <path d="M720,204 C745,204 745,302 770,302" stroke="#5a5a60"/>
+      <use href="#c7n-edge-2-4" stroke="#0a84ff" stroke-dasharray="6 6">
+        <animate attributeName="stroke-dashoffset" from="0" to="-12" dur="0.9s" repeatCount="indefinite"/>
+      </use>
+      <use href="#c7n-edge-3-4" stroke="#0a84ff" stroke-dasharray="6 6">
+        <animate attributeName="stroke-dashoffset" from="0" to="-12" dur="0.9s" repeatCount="indefinite"/>
+      </use>
+    </g>
+
+    <!-- Tokens in transit -->
+    <g>
+      <circle r="6" fill="#0a84ff" fill-opacity="0.55" filter="url(#c7n-token-halo)">
+        <animateMotion dur="2.4s" begin="-1.2s" repeatCount="indefinite"><mpath href="#c7n-edge-2-4"/></animateMotion>
+      </circle>
+      <circle r="3.5" fill="#0a84ff">
+        <animateMotion dur="2.4s" begin="-1.2s" repeatCount="indefinite"><mpath href="#c7n-edge-2-4"/></animateMotion>
+      </circle>
+      <circle r="6" fill="#0a84ff" fill-opacity="0.55" filter="url(#c7n-token-halo)">
+        <animateMotion dur="2.4s" begin="-0.5s" repeatCount="indefinite"><mpath href="#c7n-edge-3-4"/></animateMotion>
+      </circle>
+      <circle r="3.5" fill="#0a84ff">
+        <animateMotion dur="2.4s" begin="-0.5s" repeatCount="indefinite"><mpath href="#c7n-edge-3-4"/></animateMotion>
+      </circle>
+    </g>
+
+    <!-- Node 1: ManualTriggerNode -->
+    <g filter="url(#c7n-shadow-card)">
+      <path d="M569,170 H704 A16,16 0 0 1 720,186 V222 A16,16 0 0 1 704,238 H569 A34,34 0 0 1 569,170 Z" fill="#1c1c1e"/>
+    </g>
+    <path d="M569,170 H704 A16,16 0 0 1 720,186 V222 A16,16 0 0 1 704,238 H569 A34,34 0 0 1 569,170 Z" fill="none" stroke="#30d158" stroke-opacity="0.4" stroke-width="1"/>
+    <rect x="553" y="186" width="36" height="36" rx="10" fill="url(#c7n-tile-trigger)"/>
+    <rect x="553.5" y="186.5" width="35" height="35" rx="9.5" fill="none" stroke="#ffffff" stroke-opacity="0.2"/>
+    <g transform="translate(561 194) scale(0.8333)">
+      <path d="M7 4.5 L19 12 L7 19.5 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+    </g>
+    <circle cx="587" cy="220" r="8" fill="#30d158" stroke="#1c1c1e" stroke-width="1.75"/>
+    <path d="M583.6 220.2 L586 222.5 L590.6 217.6" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="597" y="200" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif" font-size="13" font-weight="700" fill="#f5f5f7">Manual Trigger</text>
+    <text x="597" y="216" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif" font-size="11" fill="#98989f">Manual start</text>
+    <circle cx="702" cy="204" r="8" fill="#0a84ff"/>
+    <path d="M699.8 200.2 L705.6 204 L699.8 207.8 Z" fill="#ffffff" stroke="#ffffff" stroke-width="1" stroke-linejoin="round"/>
+
+    <!-- Node 2: HttpRequestNode -->
+    <g filter="url(#c7n-shadow-card)">
+      <rect x="770" y="78" width="215" height="68" rx="16" fill="#1c1c1e"/>
+    </g>
+    <rect x="770" y="78" width="215" height="68" rx="16" fill="none" stroke="#30d158" stroke-opacity="0.4" stroke-width="1"/>
+    <rect x="782" y="94" width="36" height="36" rx="10" fill="url(#c7n-tile-http)"/>
+    <rect x="782.5" y="94.5" width="35" height="35" rx="9.5" fill="none" stroke="#ffffff" stroke-opacity="0.2"/>
+    <g transform="translate(790 102) scale(0.8333)" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <circle cx="12" cy="12" r="9"/>
+      <ellipse cx="12" cy="12" rx="4" ry="9"/>
+      <path d="M3 12h18"/>
+    </g>
+    <circle cx="816" cy="128" r="8" fill="#30d158" stroke="#1c1c1e" stroke-width="1.75"/>
+    <path d="M812.6 128.2 L815 130.5 L819.6 125.6" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="828" y="108" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif" font-size="13" font-weight="700" fill="#f5f5f7">HTTP Request</text>
+    <text x="828" y="124" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, monospace" font-size="11" fill="#98989f">GET /posts/1</text>
+
+    <!-- Node 3: SetNode -->
+    <g filter="url(#c7n-shadow-card)">
+      <rect x="770" y="268" width="215" height="68" rx="16" fill="#1c1c1e"/>
+    </g>
+    <rect x="770" y="268" width="215" height="68" rx="16" fill="none" stroke="#30d158" stroke-opacity="0.4" stroke-width="1"/>
+    <rect x="782" y="284" width="36" height="36" rx="10" fill="url(#c7n-tile-set)"/>
+    <rect x="782.5" y="284.5" width="35" height="35" rx="9.5" fill="none" stroke="#ffffff" stroke-opacity="0.2"/>
+    <g transform="translate(790 292) scale(0.8333)" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/>
+      <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>
+    </g>
+    <circle cx="816" cy="318" r="8" fill="#30d158" stroke="#1c1c1e" stroke-width="1.75"/>
+    <path d="M812.6 318.2 L815 320.5 L819.6 315.6" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="828" y="298" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif" font-size="13" font-weight="700" fill="#f5f5f7">Set</text>
+    <rect x="881.5" y="303" width="88" height="15" rx="5" fill="#0a84ff" fill-opacity="0.15"/>
+    <text x="828" y="314" xml:space="preserve" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, monospace" font-size="10.5" fill="#98989f">userId = <tspan fill="#64b5ff">&lt;&lt; body.id &gt;&gt;</tspan></text>
+
+    <!-- Node 4: IfNode (Running) -->
+    <path d="M1051,161 H1186 A34,34 0 0 1 1220,195 V213 A34,34 0 0 1 1186,247 H1051 A16,16 0 0 1 1035,231 V177 A16,16 0 0 1 1051,161 Z" fill="none" stroke="#0a84ff" stroke-width="7" stroke-opacity="0.16" filter="url(#c7n-run-halo)">
+      <animate attributeName="stroke-opacity" values="0.16;0.32;0.16" dur="2.4s" repeatCount="indefinite"/>
+    </path>
+    <g filter="url(#c7n-shadow-card)">
+      <path d="M1051,161 H1186 A34,34 0 0 1 1220,195 V213 A34,34 0 0 1 1186,247 H1051 A16,16 0 0 1 1035,231 V177 A16,16 0 0 1 1051,161 Z" fill="#1c1c1e"/>
+    </g>
+    <path d="M1051,161 H1186 A34,34 0 0 1 1220,195 V213 A34,34 0 0 1 1186,247 H1051 A16,16 0 0 1 1035,231 V177 A16,16 0 0 1 1051,161 Z" fill="none" stroke="#0a84ff" stroke-opacity="0.7" stroke-width="1.5"/>
+    <rect x="1051" y="173" width="36" height="36" rx="10" fill="url(#c7n-tile-if)"/>
+    <rect x="1051.5" y="173.5" width="35" height="35" rx="9.5" fill="none" stroke="#ffffff" stroke-opacity="0.2"/>
+    <g transform="translate(1059 181) scale(0.8333)" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M6 3v12"/>
+      <circle cx="18" cy="6" r="3"/>
+      <circle cx="6" cy="18" r="3"/>
+      <path d="M18 9a9 9 0 0 1-9 9"/>
+    </g>
+    <circle cx="1085" cy="207" r="8" fill="#0a84ff" stroke="#1c1c1e" stroke-width="1.75"/>
+    <circle cx="1085" cy="207" r="3.6" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="15 8">
+      <animateTransform attributeName="transform" type="rotate" from="0 1085 207" to="360 1085 207" dur="1s" repeatCount="indefinite"/>
+    </circle>
+    <text x="1097" y="189" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif" font-size="13" font-weight="700" fill="#f5f5f7">If</text>
+    <text x="1097" y="205" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, monospace" font-size="11" fill="#98989f">status == 200</text>
+    <rect x="1051.5" y="220.5" width="84" height="18" rx="9" fill="#2c2c2e" stroke="#ffffff" stroke-opacity="0.08"/>
+    <text x="1093.5" y="233" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, sans-serif" font-size="10" font-weight="500" fill="#d1d1d6">WaitAll · 2/2</text>
+    <g font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, monospace" font-size="10" fill="#98989f" text-anchor="end">
+      <text x="1206" y="186.5">true</text>
+      <text x="1206" y="228.5">false</text>
+    </g>
+
+    <!-- Ports -->
+    <g fill="#1c1c1e" stroke="#5a5a60" stroke-width="1.75">
+      <circle cx="720" cy="204" r="5"/>
+      <circle cx="770" cy="112" r="5"/>
+      <circle cx="985" cy="112" r="5"/>
+      <circle cx="770" cy="302" r="5"/>
+      <circle cx="985" cy="302" r="5"/>
+      <circle cx="1218" cy="183" r="5"/>
+      <circle cx="1218" cy="225" r="5"/>
+    </g>
+    <circle cx="1035" cy="204" r="5" fill="#1c1c1e" stroke="#0a84ff" stroke-width="1.75"/>
+
+    <!-- HUD badge -->
+    <rect x="1062.5" y="40.5" width="157" height="26" rx="13" fill="#1c1c1e" fill-opacity="0.85" stroke="#ffffff" stroke-opacity="0.12"/>
+    <circle cx="1078" cy="53.5" r="3" fill="#0a84ff">
+      <animate attributeName="fill-opacity" values="1;0.35;1" dur="1.6s" repeatCount="indefinite"/>
+    </circle>
+    <text x="1090" y="57" font-family="ui-monospace, 'SF Mono', 'IBM Plex Mono', Menlo, monospace" font-size="10.5" fill="#d1d1d6">SSE · NodeRunning</text>
+  </g>
+
+  <!-- Hairline border -->
+  <rect x="0.5" y="0.5" width="1279" height="419" rx="21.5" fill="none" stroke="#ffffff" stroke-opacity="0.10"/>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToxZmJjZjMwNC01M2IzLTRjNTgtYmQxOC00M2QwODVlYWU0Y2IAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaHs06RnwmsmJ4XrjXaMLsAIAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDoxMmIwMjk4ZS0xMGE3LTRjYmMtYWI0YS1hMjcxYTIzNTUyMDJscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNovZ1nIbgOCRvM+D3mV8fnIgAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggqgB5+e03ZS/6YlZbuLgfgwXJwoVRgwAtfMaNhfJG8CikZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaE70Nutcdlxaya9OONBwwLwAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYII3ZweOgBsx8PaTFTIKaiOpDO+UcunDfdRhgHhgDKZAQZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GT/DZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjFmYmNmMzA0LTUzYjMtNGM1OC1iZDE4LTQzZDA4NWVhZTRjYi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjQyZjc1N2VkLThjOGEtNDY3NC1iNTZlLTRiNjc3MGIxYmY4OHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCqAHn57TdlL/piVlu4uB+DBcnChVGDAC18xo2F8kbwKKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggNi+F3lt9HlDQ2XaxCrZqRblyUERc/p/ScY30SrpMJZKiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggl8yecEpUq92ctIprwo8udeIMqvbuySsBYwdSlS2sQnx0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQIZ0v9nnK8qg1aykQd9DiVvTHWjMDnbhWYl2iElY+hB1zlqjXlicPR9Aq86b7WQrazdwW46DZXX7eMUOazto9is=</c2pa:manifest></metadata></svg>

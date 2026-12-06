@@ -1,14 +1,19 @@
 namespace C7N.Engine.Resolvers;
 
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
 /// <summary>
 /// Provides utility methods to resolve placeholder expressions within templates using runtime data.
 /// </summary>
-public static class TemplateResolver
+public static partial class TemplateResolver
 {
-    private static readonly Regex PlaceholderRegex = new(@"\<\<\s*([a-zA-Z0-9_.]+)\s*\>\>", RegexOptions.Compiled);
+    [GeneratedRegex(@"\<\<\s*([a-zA-Z0-9_.]+)\s*\>\>")]
+    private static partial Regex PlaceholderRegex { get; }
+
+    [GeneratedRegex(@"^\<\<\s*([a-zA-Z0-9_.]+)\s*\>\>$")]
+    private static partial Regex SinglePlaceholderRegex { get; }
 
     public static bool CanResolve(Dictionary<string, object?> values, Dictionary<string, object?> root)
     {
@@ -27,7 +32,7 @@ public static class TemplateResolver
                         foreach (Match match in PlaceholderRegex.Matches(v))
                         {
                             string path = match.Groups[1].Value;
-                            if (GetValueByPath(root, path) is null)
+                            if (!TryGetValueByPath(root, path, out _))
                                 return false;
                         }
                     }
@@ -71,24 +76,37 @@ public static class TemplateResolver
             return string.Empty;
         }
 
-        if (root is null || root.Count == 0 || !template.Contains("<<"))
+        if (!template.Contains("<<"))
         {
             return template;
         }
 
         var trimmed = template.Trim();
 
-        if (trimmed.StartsWith("<<") && trimmed.EndsWith(">>") && Regex.Count(trimmed, Regex.Escape("<<")) == 1)
+        if(SinglePlaceholderRegex.Match(trimmed) is { Success: true } match)
         {
-            var path = trimmed.Replace("<<", "").Replace(">>", "").Trim();
-            return GetValueByPath(root, path);
+            if(root is not {} || root.Count == 0) return null;
+            return TryGetValueByPath(root, match.Groups[1].Value, out var found) ? found : null;
         }
 
         return PlaceholderRegex.Replace(template, match =>
         {
             string path = match.Groups[1].Value;
-            var resolvedValue = GetValueByPath(root, path);
-            return resolvedValue?.ToString() ?? string.Empty;
+            if(root is not {} || root.Count == 0) return "";
+            var resolvedValue = TryGetValueByPath(root, path, out var found) ? found : null;
+            switch (resolvedValue)
+            {
+                case int i: return i.ToString(CultureInfo.InvariantCulture);
+                case long l: return l.ToString(CultureInfo.InvariantCulture);
+                case decimal d: return d.ToString(CultureInfo.InvariantCulture);
+                case float f: return f.ToString(CultureInfo.InvariantCulture);
+                case double db: return db.ToString(CultureInfo.InvariantCulture);
+                case bool b: return b ? "true" : "false";
+                case null: return string.Empty;
+                case string s: return s;
+                case JsonElement je: return je.GetRawText();
+                default: return JsonSerializer.Serialize(resolvedValue);
+            }
         });
     }
 
@@ -98,7 +116,7 @@ public static class TemplateResolver
     /// <param name="root">The root data dictionary.</param>
     /// <param name="path">The dot-separated property path.</param>
     /// <returns>The extracted value unpacked into its native type, or null if the path is invalid.</returns>
-    private static object? GetValueByPath(Dictionary<string, object?> root, string path)
+    private static bool TryGetValueByPath(Dictionary<string, object?> root, string path, out object? found)
     {
         string[] parts = path.Split('.');
         object? current = root;
@@ -107,14 +125,16 @@ public static class TemplateResolver
         {
             if (current is null)
             {
-                return null;
+                found = null;
+                return false;
             }
 
             if (current is Dictionary<string, object?> dict)
             {
                 if (!dict.TryGetValue(part, out current))
                 {
-                    return null;
+                    found = null;
+                    return false;
                 }
             }
             else if (current is JsonElement element && element.ValueKind == JsonValueKind.Object)
@@ -125,21 +145,25 @@ public static class TemplateResolver
                 }
                 else
                 {
-                    return null;
+                    found = null;
+                    return false;
                 }
             }
             else
             {
-                return null;
+                found = null;
+                return false;
             }
         }
 
         if (current is JsonElement finalElement)
         {
-            return UnpackJsonElement(finalElement);
+            found = UnpackJsonElement(finalElement);
+            return true;
         }
 
-        return current;
+        found = current;
+        return true;
     }
 
     private static object? UnpackJsonElement(JsonElement element)
@@ -148,7 +172,12 @@ public static class TemplateResolver
         {
             JsonValueKind.True => true,
             JsonValueKind.False => false,
-            JsonValueKind.Number => element.TryGetInt32(out var n) ? n : element.GetDouble(),
+            JsonValueKind.Number =>
+                element.TryGetInt32(out var n1) ? n1
+                : element.TryGetInt64(out var n2) ? n2
+                : element.TryGetDecimal(out var n3) ? n3
+                : element.TryGetDouble(out var n4) ? n4
+                : element,
             JsonValueKind.String => element.GetString(),
             JsonValueKind.Null or JsonValueKind.Undefined => null,
             _ => element

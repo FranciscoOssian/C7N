@@ -104,8 +104,7 @@ public class HttpRequestNode(string id, string name, HttpsRequestNodeParams para
             ["headers"] = response.Headers.ToDictionary(h => h.Key, h => (object?)h.Value.ToArray()),
             ["body"] = parsedBody
         };
-
-        Console.WriteLine(JsonSerializer.Serialize(output));
+        
         return new NodeOutput { Data = output, OutputChannel = "main" };
     }
 }

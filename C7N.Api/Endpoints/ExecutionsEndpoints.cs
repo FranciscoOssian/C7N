@@ -14,13 +14,13 @@ public static class ExecutionsEndpoints
         group.MapGet("/{id}", GetExecution)
             .Produces<WorkflowExecutionSnapshot>(200).Produces(404);
         
-        app.MapGet("", GetExecutions)
+        group.MapGet("", GetExecutions)
             .Produces<IReadOnlyCollection<string>>(200);
         
-        app.MapDelete("/{id}", DeleteExecution)
+        group.MapDelete("/{id}", DeleteExecution)
             .Produces(204).Produces(404);
         
-        app.MapGet("/{id}/events", GetExecutionEvents)
+        group.MapGet("/{id}/events", GetExecutionEvents)
             .Produces<ExecutionEvent>(200, contentType: "text/event-stream").Produces(404)
             .WithDescription("""
                  Server-Sent Events (EventSource) stream for live execution updates.

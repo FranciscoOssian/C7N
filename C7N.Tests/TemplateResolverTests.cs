@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using C7N.Engine.Resolvers;
 
 namespace C7N.Tests;
@@ -12,6 +13,8 @@ public class TemplateResolverTests
             { "age", 42 },
             { "isReal", true },
             { "bull", null },
+            { "price", 1.5 },
+            { "isDisabled", false },
             { "nested", new Dictionary<string, object?>
                 {
                     { "innerKey", "innerValue" }
@@ -64,6 +67,141 @@ public class TemplateResolverTests
     public void Resolve_MultiplePlaceholders_ReturnsResolvedValueTyped(string template, object? expected)
     {
         var result = TemplateResolver.Resolve(template, root);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void Resolve_Method_CanResolve()
+    {
+        var dict_1 = new Dictionary<string, object?> { { "my car", "<< nested.innerKey >>" } };
+        var dict_3 = new Dictionary<string, object?> { { "my car", "<< car.slow >>" } };
+        var canResolve = TemplateResolver.CanResolve(dict_1, root);
+        var canResolve3 = TemplateResolver.CanResolve(dict_3, root);
+        Assert.True(canResolve);
+        Assert.False(canResolve3);
+    }
+
+    [Fact]
+    public void Resolve_ResolveWithRemainingDelimiter()
+    {
+        var result = TemplateResolver.Resolve("<< key >> trash >>", root);
+        Assert.Equal("value trash >>", result);
+    }
+
+    [Fact]
+    public void Resolve_StringfyNestedResults()
+    {
+        
+        var jsonStringWithPlaceholders = """
+        {
+            "user": << nested >>,
+            "car": "<< car >>"
+        }
+        """;
+        var expectedJsonString = """
+        {
+            "user": {
+                "innerKey": "innerValue"
+            },
+            "car": "fast"
+        }
+        """;
+        
+        var result = TemplateResolver.Resolve(jsonStringWithPlaceholders, root);
+        var resultString = Assert.IsType<string>(result);
+        
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse(expectedJsonString), 
+            JsonNode.Parse(resultString)
+        ));
+    }
+
+    [Theory]
+    [InlineData("<< nested.innerKey >>", true)]
+    [InlineData("<< bull >>", true)]
+    [InlineData("<< car.slow >>", false)]
+    [InlineData("<< missing >>", false)]
+    public void CanResolve_SingleLevelPlaceholder_ReturnsExpected(string template, bool expected)
+    {
+        var values = new Dictionary<string, object?> { ["field"] = template };
+        var result = TemplateResolver.CanResolve(values, root);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void CanResolve_NestedDictionaryAndJsonElement_TraversesAllLevels()
+    {
+        using var doc = JsonDocument.Parse("""{ "nested": { "ok": "<< key >>", "bad": "<< missing >>" } }""");
+        var validValues = new Dictionary<string, object?>
+        {
+            ["level1"] = new Dictionary<string, object?> { ["val"] = "<< bull >>" }
+        };
+        var invalidValues = new Dictionary<string, object?>
+        {
+            ["payload"] = doc.RootElement.Clone()
+        };
+
+        Assert.True(TemplateResolver.CanResolve(validValues, root));
+        Assert.False(TemplateResolver.CanResolve(invalidValues, root));
+    }
+
+    [Fact]
+    public void Resolve_JsonElementRoot_PreservesInt64PrecisionAndNestedTypes()
+    {
+        using var doc = JsonDocument.Parse("""
+        {
+            "bigId": 9007199254740993,
+            "count": 42,
+            "ratio": 1.5,
+            "active": false,
+            "empty": null,
+            "user": { "name": "Ana" }
+        }
+        """);
+        var jsonRoot = new Dictionary<string, object?> { ["body"] = doc.RootElement.Clone() };
+
+        var bigId = TemplateResolver.Resolve("<< body.bigId >>", jsonRoot);
+        Assert.IsType<long>(bigId);
+        Assert.Equal(9007199254740993L, bigId);
+
+        Assert.Equal(42, TemplateResolver.Resolve("<< body.count >>", jsonRoot));
+        Assert.Equal(1.5, TemplateResolver.Resolve("<< body.ratio >>", jsonRoot));
+        Assert.Equal(false, TemplateResolver.Resolve("<< body.active >>", jsonRoot));
+        Assert.Null(TemplateResolver.Resolve("<< body.empty >>", jsonRoot));
+        Assert.Equal("Ana", TemplateResolver.Resolve("<< body.user.name >>", jsonRoot));
+    }
+
+    [Fact]
+    public void Resolve_MixedTemplateWithDecimalAndBool_UsesInvariantCultureAndLowercase()
+    {
+        var result = TemplateResolver.Resolve("price=<< price >>&disabled=<< isDisabled >>", root);
+
+        Assert.Equal("price=1.5&disabled=false", result);
+    }
+
+    [Theory]
+    [InlineData("<< key >>", true, null)]
+    [InlineData("<< key >>", false, null)]
+    [InlineData("oi << key >>!", true, "oi !")]
+    [InlineData("oi << key >>!", false, "oi !")]
+    public void Resolve_NullOrEmptyRoot_HandlesSingleAndMixedPlaceholders(
+        string template, bool useNullRoot, string? expected)
+    {
+        Dictionary<string, object?>? targetRoot = useNullRoot ? null : [];
+
+        var result = TemplateResolver.Resolve(template, targetRoot);
+
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData("<< nope >>", null)]
+    [InlineData("oi << nope >>!", "oi !")]
+    public void Resolve_MissingKeyInPopulatedRoot_ReturnsNullOrEmptyReplacement(
+        string template, string? expected)
+    {
+        var result = TemplateResolver.Resolve(template, root);
+
         Assert.Equal(expected, result);
     }
 }

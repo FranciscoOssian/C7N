@@ -85,14 +85,16 @@ public static partial class TemplateResolver
 
         if(SinglePlaceholderRegex.Match(trimmed) is { Success: true } match)
         {
-            if(root is not {} || root.Count == 0) return null;
+            if(root is not { Count: > 0 }) return null;
             return TryGetValueByPath(root, match.Groups[1].Value, out var found) ? found : null;
         }
+
+        if (root is not { Count: > 0 })
+            return PlaceholderRegex.Replace(template, string.Empty);
 
         return PlaceholderRegex.Replace(template, match =>
         {
             string path = match.Groups[1].Value;
-            if(root is not {} || root.Count == 0) return "";
             var resolvedValue = TryGetValueByPath(root, path, out var found) ? found : null;
             switch (resolvedValue)
             {
@@ -115,8 +117,9 @@ public static partial class TemplateResolver
     /// </summary>
     /// <param name="root">The root data dictionary.</param>
     /// <param name="path">The dot-separated property path.</param>
-    /// <returns>The extracted value unpacked into its native type, or null if the path is invalid.</returns>
-    private static bool TryGetValueByPath(Dictionary<string, object?> root, string path, out object? found)
+    /// <param name="found">The extracted value if the path is valid; otherwise, null.</param>
+    /// <returns>True if the path was successfully resolved; otherwise, false.</returns>
+    private static bool TryGetValueByPath(IDictionary<string, object?> root, string path, out object? found)
     {
         string[] parts = path.Split('.');
         object? current = root;
@@ -129,7 +132,7 @@ public static partial class TemplateResolver
                 return false;
             }
 
-            if (current is Dictionary<string, object?> dict)
+            if (current is IDictionary<string, object?> dict)
             {
                 if (!dict.TryGetValue(part, out current))
                 {
@@ -175,8 +178,7 @@ public static partial class TemplateResolver
             JsonValueKind.Number =>
                 element.TryGetInt32(out var n1) ? n1
                 : element.TryGetInt64(out var n2) ? n2
-                : element.TryGetDecimal(out var n3) ? n3
-                : element.TryGetDouble(out var n4) ? n4
+                : element.TryGetDouble(out var n3) ? n3
                 : element,
             JsonValueKind.String => element.GetString(),
             JsonValueKind.Null or JsonValueKind.Undefined => null,

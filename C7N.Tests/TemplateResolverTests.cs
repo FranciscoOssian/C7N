@@ -19,6 +19,28 @@ public class TemplateResolverTests
                 {
                     { "innerKey", "innerValue" }
                 }
+            },
+            { "myMatrix", new List<List<object?>>
+                {
+                    new List<object?> { "a", "b" },
+                    new List<object?> { "c", "d" }
+                }
+            },
+            { "myCars", new List<Dictionary<string, object?>>
+                {
+                    new Dictionary<string, object?>
+                    {
+                        { "make", "Toyota" },
+                        { "model", "Camry" },
+                        { "car-id", 1 }
+                    },
+                    new Dictionary<string, object?>
+                    {
+                        { "make", "Honda" },
+                        { "model", "Civic" },
+                        { "car-id", 2 }
+                    }
+                }
             }
         };
 
@@ -202,6 +224,40 @@ public class TemplateResolverTests
     {
         var result = TemplateResolver.Resolve(template, root);
 
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData("<< myMatrix[0][1] >>", "b")]
+    [InlineData("<< myMatrix[1][0] >>", "c")]
+    [InlineData("<< myCars[0].make >>", "Toyota")]
+    [InlineData("<< myCars[1].model >>", "Civic")]
+    [InlineData("<< myCars[0].car-id >>", 1)]
+    public void Resolve_JsonElementArrayAndMatrix_ReturnsExpectedElements(string template, object expected)
+    {
+        var result = TemplateResolver.Resolve(template, root);
+        Assert.Equal(expected, result);
+    }
+
+    [Fact]
+    public void Resolve_IndexOutOfBoundsOrOverflow_ReturnsNull()
+    {
+        var result1 = TemplateResolver.Resolve("<< myMatrix[2][0] >>", root);
+        var result2 = TemplateResolver.Resolve("<< myCars[10].make >>", root);
+        var result3 = TemplateResolver.Resolve("<< myCars[-1].model >>", root);
+
+        Assert.Null(result1);
+        Assert.Null(result2);
+        Assert.Null(result3);
+    }
+
+    [Theory]
+    [InlineData("<< myMatrix[0][ >>", "<< myMatrix[0][ >>")]
+    [InlineData("<< myCars[0].make >>]", "Toyota]")]
+    [InlineData("<< myCars[0].model[ >>", "<< myCars[0].model[ >>")]
+    public void Resolve_MalformedArraySyntax_ReturnsOriginalTemplate(string template, string expected)
+    {
+        var result = TemplateResolver.Resolve(template, root);
         Assert.Equal(expected, result);
     }
 }

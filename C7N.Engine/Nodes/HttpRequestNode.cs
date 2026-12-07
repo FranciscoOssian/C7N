@@ -6,7 +6,7 @@ using C7N.Engine.Resolvers;
 namespace C7N.Engine.Nodes;
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum HttpsRequestMethods
+public enum HttpRequestMethods
 {
     GET,
     POST,
@@ -14,25 +14,78 @@ public enum HttpsRequestMethods
     DELETE
 }
 
-public record HttpsRequestNodeParams(
+public record HttpRequestNodeParams(
     string Url,
-    HttpsRequestMethods Method = HttpsRequestMethods.GET,
+    HttpRequestMethods Method = HttpRequestMethods.GET,
     string? Path = null,
     Dictionary<string, string>? Headers = null,
     Dictionary<string, string>? QueryParameters = null,
     string? Body = null,
-    int Timeout = 30,
-    int Retries = 0
+    int? Timeout = 30
 );
 
-public class HttpRequestNode(string id, string name, HttpsRequestNodeParams parameters) : Node<HttpsRequestNodeParams>(id, name, parameters)
+public class HttpRequestNode(string id, string name, HttpRequestNodeParams parameters)
+    : Node<HttpRequestNodeParams>(id, name, parameters)
 {
-    private static readonly HttpClient Client = new();
+    private const int DefaultTimeoutSeconds = 30;
+    private const int MaxErrorBodyLength = 500;
+    private const string DefaultUserAgent = "C7N/1.0";
+
+    private static readonly HttpClient Client = new(
+        new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
+    {
+        Timeout = Timeout.InfiniteTimeSpan
+    };
 
     public override async Task<NodeOutput> Execute(Dictionary<string, object?>? input)
     {
-        Console.WriteLine("Node-HttpReq started");
+        var timeoutSeconds = Parameters.Timeout ?? DefaultTimeoutSeconds;
+        if (timeoutSeconds <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(Parameters.Timeout),
+                timeoutSeconds,
+                "Timeout must be greater than 0 seconds.");
+        }
 
+        var url = BuildUrl(input);
+        using var request = new HttpRequestMessage(MapMethod(Parameters.Method), url);
+
+        if (Parameters.Method != HttpRequestMethods.GET)
+        {
+            request.Content = BuildContent(input);
+        }
+
+        ApplyHeaders(request, input);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+        try
+        {
+            using var response = await Client.SendAsync(request, cts.Token);
+            var rawBody = await response.Content.ReadAsStringAsync(cts.Token);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var snippet = rawBody.Length > MaxErrorBodyLength
+                    ? $"{rawBody[..MaxErrorBodyLength]}..."
+                    : rawBody;
+
+                throw new HttpRequestException(
+                    $"HTTP {(int)response.StatusCode} ({response.ReasonPhrase}): {snippet}",
+                    inner: null,
+                    statusCode: response.StatusCode);
+            }
+
+            return BuildOutput(response, rawBody);
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            throw new TimeoutException($"Request timed out after {timeoutSeconds} seconds.");
+        }
+    }
+
+    private string BuildUrl(Dictionary<string, object?>? input)
+    {
         var baseUrl = TemplateResolver.Resolve(Parameters.Url, input)?.ToString() ?? string.Empty;
         var resolvedPath = Parameters.Path is not null
             ? TemplateResolver.Resolve(Parameters.Path, input)?.ToString()
@@ -55,39 +108,61 @@ public class HttpRequestNode(string id, string name, HttpsRequestNodeParams para
             finalUrl = $"{finalUrl}{separator}{string.Join("&", queryParts)}";
         }
 
-        var method = HttpMethod.Parse(Parameters.Method.ToString());
-        using var request = new HttpRequestMessage(method, finalUrl);
+        return finalUrl;
+    }
 
-        var contentType = "application/json";
+    private HttpContent? BuildContent(Dictionary<string, object?>? input)
+    {
+        if (string.IsNullOrEmpty(Parameters.Body))
+            return null;
 
+        var resolved = TemplateResolver.Resolve(Parameters.Body, input);
+        if (resolved is null)
+            return null;
+
+        var bodyText = resolved switch
+        {
+            string s => s,
+            JsonElement el => el.GetRawText(),
+            _ => JsonSerializer.Serialize(resolved)
+        };
+
+        return new StringContent(bodyText, Encoding.UTF8, "application/json");
+    }
+
+    private void ApplyHeaders(HttpRequestMessage request, Dictionary<string, object?>? input)
+    {
         if (Parameters.Headers is not null)
         {
             foreach (var (key, rawValue) in Parameters.Headers)
             {
                 var resolvedValue = TemplateResolver.Resolve(rawValue, input)?.ToString() ?? string.Empty;
 
-                if (key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
+                if (!request.Headers.TryAddWithoutValidation(key, resolvedValue) && request.Content is not null)
                 {
-                    contentType = resolvedValue;
-                    continue;
+                    request.Content.Headers.Remove(key);
+                    request.Content.Headers.TryAddWithoutValidation(key, resolvedValue);
                 }
-
-                request.Headers.TryAddWithoutValidation(key, resolvedValue);
             }
         }
 
-        if (!string.IsNullOrEmpty(Parameters.Body))
+        if (!request.Headers.Contains("User-Agent"))
         {
-            var resolvedBody = TemplateResolver.Resolve(Parameters.Body, input)?.ToString() ?? string.Empty;
-            request.Content = new StringContent(resolvedBody, Encoding.UTF8, contentType);
+            request.Headers.TryAddWithoutValidation("User-Agent", DefaultUserAgent);
         }
+    }
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(Parameters.Timeout));
-        using var response = await Client.SendAsync(request, cts.Token);
+    private static NodeOutput BuildOutput(HttpResponseMessage response, string rawBody)
+    {
+        var headers = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
 
-        var rawBody = await response.Content.ReadAsStringAsync(cts.Token);
+        foreach (var header in response.Headers)
+            headers[header.Key] = header.Value.ToArray();
+
+        foreach (var header in response.Content.Headers)
+            headers[header.Key] = header.Value.ToArray();
+
         object? parsedBody = rawBody;
-
         if (!string.IsNullOrWhiteSpace(rawBody))
         {
             try
@@ -101,10 +176,19 @@ public class HttpRequestNode(string id, string name, HttpsRequestNodeParams para
         var output = new Dictionary<string, object?>
         {
             ["statusCode"] = (int)response.StatusCode,
-            ["headers"] = response.Headers.ToDictionary(h => h.Key, h => (object?)h.Value.ToArray()),
+            ["headers"] = headers,
             ["body"] = parsedBody
         };
-        
-        return new NodeOutput { Data = output, OutputChannel = "main" };
+
+        return new NodeOutput(output, "main");
     }
+
+    private static HttpMethod MapMethod(HttpRequestMethods method) => method switch
+    {
+        HttpRequestMethods.GET => HttpMethod.Get,
+        HttpRequestMethods.POST => HttpMethod.Post,
+        HttpRequestMethods.PUT => HttpMethod.Put,
+        HttpRequestMethods.DELETE => HttpMethod.Delete,
+        _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unsupported HTTP method.")
+    };
 }

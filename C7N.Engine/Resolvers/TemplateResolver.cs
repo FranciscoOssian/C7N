@@ -1,19 +1,26 @@
-namespace C7N.Engine.Resolvers;
-
+using System.Collections;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+
+namespace C7N.Engine.Resolvers;
 
 /// <summary>
 /// Provides utility methods to resolve placeholder expressions within templates using runtime data.
 /// </summary>
 public static partial class TemplateResolver
 {
-    [GeneratedRegex(@"\<\<\s*([a-zA-Z0-9_.]+)\s*\>\>")]
+    private const string IdentifierPattern = "[a-zA-Z0-9_-]+";
+    private const string PathPattern = IdentifierPattern + @"(?:\." + IdentifierPattern + @"|\[-?\d+\])*";
+
+    [GeneratedRegex(@"\<\<\s*(" + PathPattern + @")\s*\>\>")]
     private static partial Regex PlaceholderRegex { get; }
 
-    [GeneratedRegex(@"^\<\<\s*([a-zA-Z0-9_.]+)\s*\>\>$")]
+    [GeneratedRegex(@"^\<\<\s*(" + PathPattern + @")\s*\>\>$")]
     private static partial Regex SinglePlaceholderRegex { get; }
+
+    [GeneratedRegex("(" + IdentifierPattern + @")|\[(-?\d+)\]")]
+    private static partial Regex PathTokenRegex { get; }
 
     public static bool CanResolve(Dictionary<string, object?> values, Dictionary<string, object?> root)
     {
@@ -21,20 +28,17 @@ public static partial class TemplateResolver
         toSearch.Enqueue(values);
         while (toSearch.TryDequeue(out var current))
         {
-            foreach (var (key, value) in current)
+            foreach (var (_, value) in current)
             {
                 var unpacked = value is JsonElement el ? UnpackJsonElement(el) : value;
 
                 if (unpacked is string v)
                 {
-                    if (PlaceholderRegex.IsMatch(v))
+                    foreach (Match match in PlaceholderRegex.Matches(v))
                     {
-                        foreach (Match match in PlaceholderRegex.Matches(v))
-                        {
-                            string path = match.Groups[1].Value;
-                            if (!TryGetValueByPath(root, path, out _))
-                                return false;
-                        }
+                        string path = match.Groups[1].Value;
+                        if (!TryGetValueByPath(root, path, out _))
+                            return false;
                     }
                 }
                 else if (unpacked is Dictionary<string, object?> dict)
@@ -96,35 +100,47 @@ public static partial class TemplateResolver
         {
             string path = match.Groups[1].Value;
             var resolvedValue = TryGetValueByPath(root, path, out var found) ? found : null;
-            switch (resolvedValue)
+            return resolvedValue switch
             {
-                case int i: return i.ToString(CultureInfo.InvariantCulture);
-                case long l: return l.ToString(CultureInfo.InvariantCulture);
-                case decimal d: return d.ToString(CultureInfo.InvariantCulture);
-                case float f: return f.ToString(CultureInfo.InvariantCulture);
-                case double db: return db.ToString(CultureInfo.InvariantCulture);
-                case bool b: return b ? "true" : "false";
-                case null: return string.Empty;
-                case string s: return s;
-                case JsonElement je: return je.GetRawText();
-                default: return JsonSerializer.Serialize(resolvedValue);
-            }
+                int i => i.ToString(CultureInfo.InvariantCulture),
+                long l => l.ToString(CultureInfo.InvariantCulture),
+                decimal d => d.ToString(CultureInfo.InvariantCulture),
+                float f => f.ToString(CultureInfo.InvariantCulture),
+                double db => db.ToString(CultureInfo.InvariantCulture),
+                bool b => b ? "true" : "false",
+                null => string.Empty,
+                string s => s,
+                JsonElement je => je.GetRawText(),
+                _ => JsonSerializer.Serialize(resolvedValue)
+            };
         });
     }
 
     /// <summary>
-    /// Traverses a nested dictionary or JSON element structure following a dot-separated path.
+    /// Traverses a nested dictionary, list, or JSON element structure following a path with dot notation and array indices.
     /// </summary>
     /// <param name="root">The root data dictionary.</param>
-    /// <param name="path">The dot-separated property path.</param>
+    /// <param name="path">The property path (e.g., "body.items[0].name").</param>
     /// <param name="found">The extracted value if the path is valid; otherwise, null.</param>
     /// <returns>True if the path was successfully resolved; otherwise, false.</returns>
     private static bool TryGetValueByPath(IDictionary<string, object?> root, string path, out object? found)
     {
-        string[] parts = path.Split('.');
+        if (string.IsNullOrEmpty(path))
+        {
+            found = null;
+            return false;
+        }
+
+        var tokens = PathTokenRegex.Matches(path);
+        if (tokens.Count == 0)
+        {
+            found = null;
+            return false;
+        }
+
         object? current = root;
 
-        foreach (var part in parts)
+        foreach (Match token in tokens)
         {
             if (current is null)
             {
@@ -132,19 +148,29 @@ public static partial class TemplateResolver
                 return false;
             }
 
-            if (current is IDictionary<string, object?> dict)
+            if (token.Groups[1].Success)
             {
-                if (!dict.TryGetValue(part, out current))
+                var key = token.Groups[1].Value;
+
+                if (current is IDictionary<string, object?> dict)
                 {
-                    found = null;
-                    return false;
+                    if (!dict.TryGetValue(key, out current))
+                    {
+                        found = null;
+                        return false;
+                    }
                 }
-            }
-            else if (current is JsonElement element && element.ValueKind == JsonValueKind.Object)
-            {
-                if (element.TryGetProperty(part, out var property))
+                else if (current is JsonElement element && element.ValueKind == JsonValueKind.Object)
                 {
-                    current = property;
+                    if (element.TryGetProperty(key, out var property))
+                    {
+                        current = property;
+                    }
+                    else
+                    {
+                        found = null;
+                        return false;
+                    }
                 }
                 else
                 {
@@ -152,10 +178,39 @@ public static partial class TemplateResolver
                     return false;
                 }
             }
-            else
+            else if (token.Groups[2].Success)
             {
-                found = null;
-                return false;
+                if (!int.TryParse(token.Groups[2].Value, out var index) || index < 0)
+                {
+                    found = null;
+                    return false;
+                }
+
+                if (current is JsonElement arrayElement && arrayElement.ValueKind == JsonValueKind.Array)
+                {
+                    if (index >= arrayElement.GetArrayLength())
+                    {
+                        found = null;
+                        return false;
+                    }
+
+                    current = arrayElement[index];
+                }
+                else if (current is IList list)
+                {
+                    if (index >= list.Count)
+                    {
+                        found = null;
+                        return false;
+                    }
+
+                    current = list[index];
+                }
+                else
+                {
+                    found = null;
+                    return false;
+                }
             }
         }
 

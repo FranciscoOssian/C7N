@@ -159,3 +159,4 @@ curl http://localhost:5195/executions/<execution-id>
 * [ ] Add PostgreSQL persistence with Entity Framework Core
 * [ ] Engine hardening (cooperative cancellation with `CancellationToken`, loop/step limits, bounded SSE channels, parameter resolution optimization)
 * [ ] Write full documentation in the repository **Wiki**
+* [ ] Decouple `HttpClient` in `HttpRequestNode` (`internal` constructor + `FakeHttpMessageHandler`) for network-free unit tests

@@ -1,7 +1,9 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+
 namespace C7N.Engine.Nodes;
 
 using C7N.Engine.Resolvers;
-using C7N.Engine.Workflows;
 
 /// <summary>
 /// Represents the parameters for configuring a SetNode operation.
@@ -28,11 +30,12 @@ public class SetNode(
     public override Task<NodeOutput> Execute(Dictionary<string, object?>? input)
     {
         Console.WriteLine("Node-Set started");
-        
-        var safeInput = input ?? [];
-        var output = DeepMerge(safeInput, Parameters.values, safeInput);
 
-        return Task.FromResult<NodeOutput>(new NodeOutput(){Data = output, OutputChannel = "main"});
+        var safeInput = input ?? [];
+        var safeValues = Parameters?.values ?? new Dictionary<string, object?>();
+        var output = DeepMerge(safeInput, safeValues, safeInput);
+
+        return Task.FromResult(new NodeOutput { Data = output, OutputChannel = "main" });
     }
 
     /// <summary>
@@ -43,8 +46,8 @@ public class SetNode(
     /// <param name="context">The root lookup dictionary used for template resolution.</param>
     /// <returns>A new dictionary containing the merged and resolved result.</returns>
     private static Dictionary<string, object?> DeepMerge(
-        Dictionary<string, object?> target,
-        Dictionary<string, object?> source,
+        IDictionary<string, object?> target,
+        IDictionary<string, object?> source,
         Dictionary<string, object?> context)
     {
         var output = new Dictionary<string, object?>(target);
@@ -53,11 +56,17 @@ public class SetNode(
         {
             var resolvedKey = TemplateResolver.Resolve(key, context)?.ToString() ?? key;
 
-            if (output.TryGetValue(resolvedKey, out var existing) &&
-                existing is Dictionary<string, object?> existingDict &&
-                value is Dictionary<string, object?> incomingDict)
+            if (TryAsDictionary(value, out var incomingDict))
             {
-                output[resolvedKey] = DeepMerge(existingDict, incomingDict, context);
+                if (output.TryGetValue(resolvedKey, out var existing) &&
+                    TryAsDictionary(existing, out var existingDict))
+                {
+                    output[resolvedKey] = DeepMerge(existingDict, incomingDict, context);
+                }
+                else
+                {
+                    output[resolvedKey] = DeepMerge(new Dictionary<string, object?>(), incomingDict, context);
+                }
             }
             else
             {
@@ -66,5 +75,31 @@ public class SetNode(
         }
 
         return output;
+    }
+
+    private static bool TryAsDictionary(
+        object? value,
+        [NotNullWhen(true)] out IDictionary<string, object?>? dictionary)
+    {
+        if (value is IDictionary<string, object?> dict)
+        {
+            dictionary = dict;
+            return true;
+        }
+
+        if (value is JsonElement { ValueKind: JsonValueKind.Object } element)
+        {
+            var result = new Dictionary<string, object?>();
+            foreach (var prop in element.EnumerateObject())
+            {
+                result[prop.Name] = prop.Value.Clone();
+            }
+
+            dictionary = result;
+            return true;
+        }
+
+        dictionary = null;
+        return false;
     }
 }

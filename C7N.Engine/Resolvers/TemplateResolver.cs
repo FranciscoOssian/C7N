@@ -22,24 +22,33 @@ public static partial class TemplateResolver
     [GeneratedRegex("(" + IdentifierPattern + @")|\[(-?\d+)\]")]
     private static partial Regex PathTokenRegex { get; }
 
+    private static bool CanResolveText(string text, Dictionary<string, object?> root)
+    {
+        foreach (Match match in PlaceholderRegex.Matches(text))
+        {
+            string path = match.Groups[1].Value;
+            if (!TryGetValueByPath(root, path, out _))
+                return false;
+        }
+        return true;
+    }
+
     public static bool CanResolve(Dictionary<string, object?> values, Dictionary<string, object?> root)
     {
         Queue<Dictionary<string, object?>> toSearch = new();
         toSearch.Enqueue(values);
         while (toSearch.TryDequeue(out var current))
         {
-            foreach (var (_, value) in current)
+            foreach (var (key, value) in current)
             {
+                if (!CanResolveText(key, root))
+                    return false;
                 var unpacked = value is JsonElement el ? UnpackJsonElement(el) : value;
 
                 if (unpacked is string v)
                 {
-                    foreach (Match match in PlaceholderRegex.Matches(v))
-                    {
-                        string path = match.Groups[1].Value;
-                        if (!TryGetValueByPath(root, path, out _))
-                            return false;
-                    }
+                    if (!CanResolveText(v, root))
+                        return false;
                 }
                 else if (unpacked is Dictionary<string, object?> dict)
                 {

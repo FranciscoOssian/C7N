@@ -69,6 +69,21 @@ public class TemplateResolverTests
     }
 
     [Theory]
+    [InlineData("<< key >>", true)]
+    [InlineData("<< car >>", true)]
+    [InlineData("<< age >>", true)]
+    [InlineData("prefix_<< key >>", true)]
+    [InlineData("<< bull >>", true)]
+    [InlineData("foo: << myMatrix[0][1] >> << nested.innerKey >>", true)]
+    [InlineData("prefix_<< missing >>", false)]
+    [InlineData("<< carlow >>", false)]
+    public void CanResolve_PlaceholderInKeys_ReturnsExpected(string template, bool expected)
+    {
+        var result = TemplateResolver.CanResolve(new Dictionary<string, object?> { { template, null } }, root);
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
     [InlineData("<< key >>", "value")]
     [InlineData("<< car >>", "fast")]
     [InlineData("<< age >>", 42)]

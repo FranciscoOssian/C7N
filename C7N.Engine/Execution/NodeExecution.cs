@@ -15,6 +15,7 @@ public class NodeExecution
     private readonly ConcurrentQueue<Dictionary<string, object?>?>? _queueForEveryToken;
     private readonly ConcurrentDictionary<string, object?>? _dictionaryForWaitAll;
     private readonly ConcurrentDictionary<string, object?>? _dictionaryForOnDemand;
+    private readonly ConcurrentQueue<Dictionary<string, object?>?> _readyInputs = new();
 
     public NodeExecution(Node node)
     {
@@ -31,19 +32,32 @@ public class NodeExecution
 
     public async Task<NodeOutput> Execute()
     {
+        if (_readyInputs.TryDequeue(out var input))
+            return await Node.Execute(input);
+
+        return new NodeOutput();
+    }
+
+    public bool HasReadyInput() => !_readyInputs.IsEmpty;
+
+    public void CommitReadyInput()
+    {
         if (Node.ExecutionPolicy is NodeExecutionPolicy.EveryToken)
         {
-            if (_queueForEveryToken?.TryDequeue(out var token) ?? false)
-                return await Node.Execute(token);
+            while (_queueForEveryToken?.TryDequeue(out var token) ?? false)
+            {
+                _readyInputs.Enqueue(token);
+            }
 
-            return new NodeOutput();
+            return;
         }
 
         if (Node.ExecutionPolicy is NodeExecutionPolicy.OnDemand)
         {
             var input = new Dictionary<string, object?>(_dictionaryForOnDemand ?? []);
             _dictionaryForOnDemand?.Clear();
-            return await Node.Execute(input);
+            _readyInputs.Enqueue(input);
+            return;
         }
 
         if (Node.ExecutionPolicy is NodeExecutionPolicy.WaitAll)
@@ -63,10 +77,8 @@ public class NodeExecution
                 _dictionaryForWaitAll.Clear();
             }
 
-            return await Node.Execute(input);
+            _readyInputs.Enqueue(input);
         }
-
-        return new NodeOutput();
     }
 
     public void StoreTokens(string senderId, List<Dictionary<string, object?>> tokens)

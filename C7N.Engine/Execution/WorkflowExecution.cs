@@ -79,7 +79,7 @@ public class WorkflowExecution
         }
     }
 
-    private bool IsNodeReadyToExecute(string nodeId)
+    private bool IsPolicySatisfied(string nodeId)
     {
         var nodeExecution = _nodesExecutionById[nodeId];
 
@@ -90,6 +90,12 @@ public class WorkflowExecution
             NodeExecutionPolicy.OnDemand => nodeExecution.CanResolveAllParameters(),
             _ => false
         };
+    }
+
+    private bool CanDispatch(string nodeId)
+    {
+        var nodeExecution = _nodesExecutionById[nodeId];
+        return nodeExecution.Status != NodeExecutionStatus.Running && nodeExecution.HasReadyInput();
     }
 
     public async Task<string?> Execute()
@@ -189,8 +195,7 @@ public class WorkflowExecution
             ));
             var resp = response.Data ?? [];
 
-            if (executedNode.Node.ExecutionPolicy == NodeExecutionPolicy.EveryToken
-                && IsNodeReadyToExecute(executedNode.Node.Id))
+            if (CanDispatch(executedNode.Node.Id))
             {
                 ScheduleNode(executedNode, executedNode.Execute());
             }
@@ -202,7 +207,12 @@ public class WorkflowExecution
                 var child = _nodesExecutionById[childId];
                 child.StoreTokens(executedNode.Node.Id, [resp]);
 
-                if (IsNodeReadyToExecute(childId))
+                if (IsPolicySatisfied(childId))
+                {
+                    child.CommitReadyInput();
+                }
+
+                if (CanDispatch(childId))
                 {
                     ScheduleNode(child, child.Execute());
                 }

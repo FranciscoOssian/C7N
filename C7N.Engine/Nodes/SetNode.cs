@@ -1,9 +1,7 @@
-using System.Diagnostics.CodeAnalysis;
-using System.Text.Json;
-
 namespace C7N.Engine.Nodes;
 
 using C7N.Engine.Resolvers;
+using C7N.Engine.DataManipulation;
 
 /// <summary>
 /// Represents the parameters for configuring a SetNode operation.
@@ -56,10 +54,10 @@ public class SetNode(
         {
             var resolvedKey = TemplateResolver.Resolve(key, context)?.ToString() ?? key;
 
-            if (TryAsDictionary(value, out var incomingDict))
+            if (Merge.TryAsDictionary(value, out var incomingDict))
             {
                 if (output.TryGetValue(resolvedKey, out var existing) &&
-                    TryAsDictionary(existing, out var existingDict))
+                    Merge.TryAsDictionary(existing, out var existingDict))
                 {
                     output[resolvedKey] = DeepMerge(existingDict, incomingDict, context);
                 }
@@ -75,31 +73,5 @@ public class SetNode(
         }
 
         return output;
-    }
-
-    private static bool TryAsDictionary(
-        object? value,
-        [NotNullWhen(true)] out IDictionary<string, object?>? dictionary)
-    {
-        if (value is IDictionary<string, object?> dict)
-        {
-            dictionary = dict;
-            return true;
-        }
-
-        if (value is JsonElement { ValueKind: JsonValueKind.Object } element)
-        {
-            var result = new Dictionary<string, object?>();
-            foreach (var prop in element.EnumerateObject())
-            {
-                result[prop.Name] = prop.Value.Clone();
-            }
-
-            dictionary = result;
-            return true;
-        }
-
-        dictionary = null;
-        return false;
     }
 }

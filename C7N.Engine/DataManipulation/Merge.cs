@@ -15,6 +15,8 @@ public static class Merge
         IDictionary<string, object?> target,
         IDictionary<string, object?> source)
     {
+        ArgumentNullException.ThrowIfNull(target, nameof(target));
+        ArgumentNullException.ThrowIfNull(source, nameof(source));
         var output = new Dictionary<string, object?>(target);
 
         foreach (var (key, value) in source)

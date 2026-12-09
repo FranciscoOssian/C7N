@@ -25,8 +25,10 @@ public class SetNode(
     /// </summary>
     /// <param name="input">The incoming dictionary from previous execution steps.</param>
     /// <returns>A task containing the merged and resolved output dictionary.</returns>
-    public override Task<NodeOutput> Execute(Dictionary<string, object?>? input)
+    public override Task<NodeOutput> Execute(Dictionary<string, object?>? input, CancellationToken ct = default)
     {
+        if (ct.IsCancellationRequested) return Task.FromCanceled<NodeOutput>(ct);
+        
         Console.WriteLine("Node-Set started");
 
         var safeInput = input ?? [];

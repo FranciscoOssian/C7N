@@ -22,8 +22,10 @@ public record IfNodeParams(
 
 public class IfNode(string id, string name, IfNodeParams parameters) : Node<IfNodeParams>(id, name, parameters)
 {
-    public override Task<NodeOutput> Execute(Dictionary<string, object?>? input)
+    public override Task<NodeOutput> Execute(Dictionary<string, object?>? input, CancellationToken ct = default)
     {
+        if (ct.IsCancellationRequested) return Task.FromCanceled<NodeOutput>(ct);
+        
         Console.WriteLine("Node-if started");
 
         var left = TemplateResolver.Resolve(Parameters.LeftValue, input);

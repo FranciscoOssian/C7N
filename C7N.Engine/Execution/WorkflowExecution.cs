@@ -20,6 +20,7 @@ public class WorkflowExecution
     private readonly Dictionary<string, NodeExecution> _nodesExecutionById;
     private readonly List<(NodeExecution Node, Task<NodeOutput> Task)> _nodeTasks;
     private readonly ConcurrentDictionary<Guid, ChannelWriter<ExecutionEvent>> _subscribers;
+    private readonly CancellationTokenSource _cts = new();
 
     public WorkflowExecution(Workflow workflow)
     {
@@ -33,6 +34,8 @@ public class WorkflowExecution
         Results = new();
         _subscribers = new();
     }
+
+    public void Cancel() => _cts.Cancel();
 
     public WorkflowExecutionSnapshot GetWorkflowSnapshot()
     {
@@ -54,7 +57,7 @@ public class WorkflowExecution
         var id = Guid.NewGuid();
         _subscribers[id] = channel.Writer;
 
-        if (Status is WorkflowExecutionStatus.Completed or WorkflowExecutionStatus.Failed)
+        if (Status is WorkflowExecutionStatus.Completed or WorkflowExecutionStatus.Failed or WorkflowExecutionStatus.Cancelled)
         {
             _subscribers.TryRemove(id, out _);
             channel.Writer.TryComplete();
@@ -98,19 +101,32 @@ public class WorkflowExecution
         return nodeExecution.Status != NodeExecutionStatus.Running && nodeExecution.HasReadyInput();
     }
 
-    public async Task<string?> Execute()
+    public async Task<string?> Execute(CancellationToken ct = default)
     {
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, ct);
         StartedAt = DateTimeOffset.UtcNow;
         try
         {
             Status = WorkflowExecutionStatus.Running;
             Publish(new ExecutionEvent(ExecutionEventType.WorkflowRunning, new WorkflowEventPayload(Status)));
 
-            await ExecuteInternal();
+            await ExecuteInternal(linkedCts.Token);
             
             CompletedAt = DateTimeOffset.UtcNow;
             Status = WorkflowExecutionStatus.Completed;
             Publish(new ExecutionEvent(ExecutionEventType.WorkflowCompleted, new WorkflowEventPayload(Status)));
+        }
+        catch (OperationCanceledException ex) when (linkedCts.Token.IsCancellationRequested)
+        {
+            CompletedAt = DateTimeOffset.UtcNow;
+
+            CancelRunningNodes(ex);
+
+            Status = WorkflowExecutionStatus.Cancelled;
+            Error = ex.Message;
+
+            Publish(new ExecutionEvent(ExecutionEventType.WorkflowCancelled, new WorkflowEventPayload(Status, ex.Message)));
+            return null;
         }
         catch (Exception e)
         {
@@ -147,28 +163,48 @@ public class WorkflowExecution
         _nodeTasks.Add((nodeExecution, task));
     }
 
-    private async Task<string?> ExecuteInternal()
+    private void CancelRunningNodes(OperationCanceledException ex)
+    {
+        foreach (var nodeT in _nodeTasks)
+        {
+            nodeT.Node.Status = NodeExecutionStatus.Cancelled;
+            nodeT.Node.Error = ex.Message;
+            Publish(new ExecutionEvent(
+                ExecutionEventType.NodeCancelled,
+                new NodeEventPayload(
+                    nodeT.Node.Node.Id,
+                    new NodeExecutionSnapshot(NodeExecutionStatus.Cancelled, Error: ex.Message)
+                )
+            ));
+        }
+        _nodeTasks.Clear();
+    }
+
+    private async Task<string?> ExecuteInternal(CancellationToken ct)
     {
         if (_nodesExecutionById.Values
                 .FirstOrDefault(e => e.Node is ManualTriggerNode)
             is not { } starter) throw new InvalidOperationException("Workflow has no StarterNode.");
 
-        ScheduleNode(starter, starter.Node.Execute(null));
+        ct.ThrowIfCancellationRequested();
+
+        ScheduleNode(starter, starter.Node.Execute(null, ct));
 
         while (_nodeTasks.Count > 0)
         {
-            var executedTask = await Task.WhenAny(_nodeTasks.Select(n => n.Task));
+            var executedTask = await Task.WhenAny(_nodeTasks.Select(n => n.Task)).WaitAsync(ct);
             var entry = _nodeTasks.FirstOrDefault(n => n.Task == executedTask);
-
             if (entry.Node is null) continue;
-
             var executedNode = entry.Node;
-            _nodeTasks.Remove(entry);
 
             NodeOutput response;
             try
             {
                 response = await executedTask;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -181,8 +217,11 @@ public class WorkflowExecution
                         new NodeExecutionSnapshot(NodeExecutionStatus.Failed, Error: ex.Message)
                     )
                 ));
+                _nodeTasks.Remove(entry);
                 throw;
             }
+            
+            _nodeTasks.Remove(entry);
 
             executedNode.Status = NodeExecutionStatus.Completed;
             Results[executedNode.Node.Id] = response.Data;
@@ -197,7 +236,7 @@ public class WorkflowExecution
 
             if (CanDispatch(executedNode.Node.Id))
             {
-                ScheduleNode(executedNode, executedNode.Execute());
+                ScheduleNode(executedNode, executedNode.Execute(ct));
             }
 
             foreach (var conn in _childrenOf[executedNode.Node.Id])
@@ -214,7 +253,7 @@ public class WorkflowExecution
 
                 if (CanDispatch(childId))
                 {
-                    ScheduleNode(child, child.Execute());
+                    ScheduleNode(child, child.Execute(ct));
                 }
             }
         }

@@ -37,7 +37,7 @@ public class HttpRequestNode(string id, string name, HttpRequestNodeParams param
         Timeout = Timeout.InfiniteTimeSpan
     };
 
-    public override async Task<NodeOutput> Execute(Dictionary<string, object?>? input)
+    public override async Task<NodeOutput> Execute(Dictionary<string, object?>? input, CancellationToken ct = default)
     {
         var timeoutSeconds = Parameters.Timeout ?? DefaultTimeoutSeconds;
         if (timeoutSeconds <= 0)
@@ -58,11 +58,12 @@ public class HttpRequestNode(string id, string name, HttpRequestNodeParams param
 
         ApplyHeaders(request, input);
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
         try
         {
-            using var response = await Client.SendAsync(request, cts.Token);
-            var rawBody = await response.Content.ReadAsStringAsync(cts.Token);
+            using var response = await Client.SendAsync(request, linkedCts.Token);
+            var rawBody = await response.Content.ReadAsStringAsync(linkedCts.Token);
 
             if (!response.IsSuccessStatusCode)
             {
@@ -78,7 +79,7 @@ public class HttpRequestNode(string id, string name, HttpRequestNodeParams param
 
             return BuildOutput(response, rawBody);
         }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && timeoutCts.IsCancellationRequested)
         {
             throw new TimeoutException($"Request timed out after {timeoutSeconds} seconds.");
         }

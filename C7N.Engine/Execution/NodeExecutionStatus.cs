@@ -10,4 +10,5 @@ public enum NodeExecutionStatus
     Running,
     Completed,
     Failed,
+    Cancelled
 }

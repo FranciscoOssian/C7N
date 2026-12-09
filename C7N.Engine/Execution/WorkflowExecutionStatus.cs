@@ -8,5 +8,6 @@ public enum WorkflowExecutionStatus
     Pending,
     Running,
     Completed,
-    Failed
+    Failed,
+    Cancelled
 }

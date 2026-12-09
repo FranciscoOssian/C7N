@@ -30,10 +30,10 @@ public class NodeExecution
             _dictionaryForWaitAll = new ConcurrentDictionary<string, object?>();
     }
 
-    public async Task<NodeOutput> Execute()
+    public async Task<NodeOutput> Execute(CancellationToken ct = default)
     {
         if (_readyInputs.TryDequeue(out var input))
-            return await Node.Execute(input);
+            return await Node.Execute(input, ct);
 
         return new NodeOutput();
     }

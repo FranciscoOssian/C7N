@@ -10,5 +10,7 @@ public enum ExecutionEventType
     NodeCompleted,
     NodeFailed,
     WorkflowCompleted,
-    WorkflowFailed
+    WorkflowFailed,
+    NodeCancelled,
+    WorkflowCancelled
 }

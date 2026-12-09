@@ -150,6 +150,7 @@ curl http://localhost:5195/executions/<execution-id>
 | `GET` | `/executions/{id}` | Get execution snapshot |
 | `GET` | `/executions/{id}/events` | Subscribe to live execution events (SSE) |
 | `DELETE` | `/executions/{id}` | Delete an execution snapshot |
+| `POST` | `/executions/{id}/cancel`
 
 ---
 
@@ -157,6 +158,6 @@ curl http://localhost:5195/executions/<execution-id>
 
 * [ ] Expand unit and API integration tests in `C7N.Tests` (xUnit + `WebApplicationFactory`)
 * [ ] Add PostgreSQL persistence with Entity Framework Core
-* [ ] Engine hardening (cooperative cancellation with `CancellationToken`, loop/step limits, bounded SSE channels, parameter resolution optimization)
+* [ ] Engine hardening (loop/step limits, bounded SSE channels, parameter resolution optimization)
 * [ ] Write full documentation in the repository **Wiki**
 * [ ] Decouple `HttpClient` in `HttpRequestNode` (`internal` constructor + `FakeHttpMessageHandler`) for network-free unit tests

@@ -31,7 +31,7 @@ The visual editor lives in a separate repository to keep this repo focused purel
 ## Overview
 
 * **Built-in nodes:** `ManualTriggerNode`, `HttpRequestNode`, `SetNode`, and `IfNode` (`true` / `false` branching)
-* **Node execution policies:** `OnDemand` (default), `WaitAll`, and `EveryToken`
+* **Node execution policies:** `OnDemand`, `WaitAll`, and `EveryToken` (default)
 * **Template expressions:** `<< path.to.field >>` placeholders resolved against merged upstream node outputs
 * **Real-time updates:** asynchronous execution (`202 Accepted`) with live `text/event-stream` (SSE) events and execution snapshots
 * **Project layout:**

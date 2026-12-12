@@ -21,7 +21,7 @@ public abstract class Node(string id, string name)
 {
     public string Id { get; init; } = id;
     public string Name { get; set; } = name;
-    public NodeExecutionPolicy ExecutionPolicy { get; set; } = NodeExecutionPolicy.OnDemand;
+    public NodeExecutionPolicy ExecutionPolicy { get; set; } = NodeExecutionPolicy.EveryToken;
     public abstract Task<NodeOutput> Execute(Dictionary<string, object?>? input, CancellationToken ct = default);
 }
 
